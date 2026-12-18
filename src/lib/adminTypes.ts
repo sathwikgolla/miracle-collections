@@ -15,6 +15,23 @@ export interface StaffMember {
   status: "active" | "inactive";
 }
 
+/**
+ * A Boutique account created by the main admin from /admin/boutiques.
+ * Passwords are never part of this shape.
+ */
+export interface AdminBoutique {
+  code: string;
+  id: string;
+  name: string;
+  ownerName: string;
+  email: string;
+  phone: string;
+  address: string;
+  pincode: string;
+  deliveryAddress: string;
+  createdAt: string;
+}
+
 export interface AdminVariant {
   id: string;
   sku: string;
@@ -26,6 +43,9 @@ export interface AdminVariant {
 }
 
 export interface AdminProduct {
+  storefront?: "regular" | "boutique";
+  /** Boutique this product belongs to (required when storefront = 'boutique'). */
+  boutiqueId?: string | null;
   id: string;
   slug: string;
   name: string;
@@ -125,6 +145,10 @@ export interface AdminPaymentVerification {
   /** Raw cart snapshot; names/prices are resolved from live product data. */
   items: {
     product_id: string;
+    boutique_name?: string;
+    boutique_code?: string;
+    product_name?: string;
+    expected_price?: number;
     quantity: number;
     color?: string | null;
     size?: string | null;
@@ -191,6 +215,8 @@ export interface AdminOrder {
     name: string;
     sku: string;
     variant: string;
+    boutiqueName?: string;
+    boutiqueCode?: string;
     price: number;
     qty: number;
     image: string;
