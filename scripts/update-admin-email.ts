@@ -2,7 +2,7 @@
  * Update Admin Email Script
  * 
  * This script updates the admin user's email in Supabase Auth and the profiles table.
- * Run this with: npx ts-node scripts/update-admin-email.ts
+ * Set NEW_ADMIN_EMAIL and run with: node --env-file=.env.local scripts/update-admin-email.ts
  * 
  * Prerequisites:
  * - Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env
@@ -27,7 +27,11 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, {
 });
 
 async function updateAdminEmail() {
-  const newEmail = 'miraclecollections581@gmail.com';
+  const newEmail = process.env.NEW_ADMIN_EMAIL?.trim();
+  if (!newEmail) {
+    console.error('Set NEW_ADMIN_EMAIL to the verified destination mailbox.');
+    process.exit(1);
+  }
 
   try {
     console.log('Fetching admin user from profiles table...');
@@ -38,7 +42,7 @@ async function updateAdminEmail() {
       .single();
 
     if (profileError) {
-      console.error('Error fetching admin profile:', profileError);
+      console.error('Error fetching admin profile.');
       process.exit(1);
     }
 
@@ -47,25 +51,20 @@ async function updateAdminEmail() {
       process.exit(1);
     }
 
-    console.log(`Found admin user: ${adminProfile.email} (ID: ${adminProfile.id})`);
-
     // Update email in auth.users using Admin API
-    console.log(`Updating email in auth.users to: ${newEmail}...`);
-    const { data: authData, error: authError } = await supabase.auth.admin.updateUserById(
+    const { error: authError } = await supabase.auth.admin.updateUserById(
       adminProfile.id,
       { email: newEmail }
     );
 
     if (authError) {
-      console.error('Error updating email in auth.users:', authError);
+      console.error('Error updating email in auth.users.');
       console.error('Note: You may need to manually update this in the Supabase Dashboard');
       console.error('Go to: Authentication → Users → Find admin user → Edit → Update email');
-    } else {
-      console.log('✓ Successfully updated email in auth.users');
+      process.exit(1);
     }
 
     // Update email in profiles table
-    console.log(`Updating email in profiles table to: ${newEmail}...`);
     const { error: updateError } = await supabase
       .from('profiles')
       .update({ 
@@ -75,17 +74,16 @@ async function updateAdminEmail() {
       .eq('id', adminProfile.id);
 
     if (updateError) {
-      console.error('Error updating email in profiles table:', updateError);
+      console.error('Error updating email in profiles table.');
       process.exit(1);
     }
 
     console.log('✓ Successfully updated email in profiles table');
     console.log('\nAdmin email update complete!');
-    console.log(`New email: ${newEmail}`);
     console.log('\nNote: The user will need to reset their password to log in with the new email.');
 
-  } catch (error) {
-    console.error('Unexpected error:', error);
+  } catch {
+    console.error('Unexpected error.');
     process.exit(1);
   }
 }

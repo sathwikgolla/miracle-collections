@@ -41,3 +41,14 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .freebuff/ 
+
+# Local audit output, QA fixtures and screenshots
+*.log
+/test-artifacts/
+/tmp-audit-*.mjs
+/tmp-live-audit.mjs
+
+# Keep real environment files local
+.env
+.env.*
+!.env.example
