@@ -364,6 +364,7 @@ export function OrderDetailModal({
                     <div>
                       <p className="font-bold text-black text-sm">{item.name}</p>
                       <p className="text-neutral-500 font-mono text-[11px]">
+                        {item.boutiqueName && <span className="block">{item.boutiqueName} · {item.boutiqueCode}</span>}
                         SKU: {item.sku} • Variant: {item.variant}
                       </p>
                     </div>

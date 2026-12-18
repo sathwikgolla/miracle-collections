@@ -20,6 +20,7 @@ export interface StaffMember {
  * Passwords are never part of this shape.
  */
 export interface AdminBoutique {
+  code: string;
   id: string;
   name: string;
   ownerName: string;
@@ -144,6 +145,10 @@ export interface AdminPaymentVerification {
   /** Raw cart snapshot; names/prices are resolved from live product data. */
   items: {
     product_id: string;
+    boutique_name?: string;
+    boutique_code?: string;
+    product_name?: string;
+    expected_price?: number;
     quantity: number;
     color?: string | null;
     size?: string | null;
@@ -210,6 +215,8 @@ export interface AdminOrder {
     name: string;
     sku: string;
     variant: string;
+    boutiqueName?: string;
+    boutiqueCode?: string;
     price: number;
     qty: number;
     image: string;

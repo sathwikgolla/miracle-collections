@@ -1,5 +1,5 @@
 import { BoutiqueManager } from "@/components/admin/BoutiqueManager";
-import { listBoutiques } from "@/lib/supabase/boutiques";
+import { adminListBoutiques } from "@/app/actions/admin/boutiques";
 
 /**
  * Admin → Boutique management.
@@ -9,6 +9,7 @@ import { listBoutiques } from "@/lib/supabase/boutiques";
  * `adminCreateBoutique` server action.
  */
 export default async function AdminBoutiquesPage() {
-  const boutiques = await listBoutiques();
-  return <BoutiqueManager initialBoutiques={boutiques} />;
+  const result = await adminListBoutiques();
+  if (!result.success) return null;
+  return <BoutiqueManager initialBoutiques={result.data} />;
 }

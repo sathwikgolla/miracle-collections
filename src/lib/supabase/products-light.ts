@@ -51,7 +51,8 @@ export async function getProductsForCards(): Promise<Product[] | null> {
       `)
       .eq('storefront', 'regular')
       .eq('status', 'live')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
 
     if (error) throw error;
 

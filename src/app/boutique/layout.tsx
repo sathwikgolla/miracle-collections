@@ -8,6 +8,7 @@ export default function BoutiqueLayout({ children }: { children: React.ReactNode
   const path = usePathname();
   const router = useRouter();
   useEffect(() => {
+    if (/^\/boutique\/[^/]+\/?$/.test(path)) return;
     let active = true;
     const login = () => active && router.replace(`/login?next=${encodeURIComponent(path)}`);
     const { data } = supabase.auth.onAuthStateChange((event) => {

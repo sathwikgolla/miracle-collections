@@ -39,12 +39,14 @@ export function CartItem({ item }: { item: CartItemType }) {
     </div>
   );
 
+  const legacy = item.boutique && (product.categoryId !== "clothing" || product.subCategory !== "Sarees");
+  const href = legacy ? "/cart" : item.boutique ? boutiquePath(product.slug) : `/product/${product.slug}`;
   const lineTotal = product.price * item.qty;
 
   return (
     <div className="flex gap-3 p-3 sm:gap-4 sm:p-4">
       <Link
-        href={item.boutique ? boutiquePath(product.slug) : `/product/${product.slug}`}
+        href={href}
         className="h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-md border border-neutral-200 bg-white"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -62,7 +64,7 @@ export function CartItem({ item }: { item: CartItemType }) {
         <div className="flex flex-col xs:flex-row xs:items-start justify-between gap-1 xs:gap-2">
           <div className="min-w-0">
             <Link
-              href={item.boutique ? boutiquePath(product.slug) : `/product/${product.slug}`}
+              href={href}
               className="line-clamp-2 text-sm font-semibold text-black hover:underline"
             >
               {product.name}
@@ -80,7 +82,7 @@ export function CartItem({ item }: { item: CartItemType }) {
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-3">
           <QuantitySelector
             size="sm"
-            max={item.boutique ? Math.min(10, product.stock) : undefined}
+            max={legacy ? item.qty : item.boutique ? product.stock : undefined}
             value={item.qty}
             onChange={(q) => updateQty(item.key, q)}
           />

@@ -30,20 +30,24 @@ import {
   cn,
   discountPercent,
   formatCount,
+  formatPrice,
   formatDeliveryDate,
   getAvailableStock,
   handleImageError,
   isProductInStock,
 } from "@/lib/utils";
-import { boutiquePath, boutiqueSelection } from "@/lib/boutique";
+import { boutiqueSelection } from "@/lib/boutique";
+import { boutiqueLoginPath, takeBoutiqueChoice, type BoutiqueChoice } from "@/lib/boutiqueIntent";
+import { BoutiqueShare } from "./BoutiqueShare";
 import { getCurrentUser } from "@/lib/supabase/auth";
 import { getRelatedProductsForCards } from "@/lib/supabase/products-light";
 
-export function ProductDetailClient({ product }: { product: Product }) {
+export function ProductDetailClient({ product, boutiqueName }: { product: Product; boutiqueName?: string | null }) {
   const boutique = product.storefront === "boutique";
   const [saving, setSaving] = useState(false);
   const router = useRouter();
   const {
+    user,
     addToCart,
     toast,
     isWishlisted,
@@ -73,7 +77,7 @@ export function ProductDetailClient({ product }: { product: Product }) {
 
   // Cap the quantity selector to the purchasable stock for the selected
   // size/colour (the cart and checkout clamp again server-side).
-  const maxQty = Math.max(1, Math.min(10, selection?.stock ?? getAvailableStock(product, color, size)));
+  const maxQty = Math.max(1, selection?.stock ?? Math.min(10, getAvailableStock(product, color, size)));
   // Whole-product availability (shared rule): disables purchase when every
   // variant (or the product-level stock) is zero.
   const displayedStock = selection && complete ? selection.stock : product.stock;
@@ -105,35 +109,58 @@ export function ProductDetailClient({ product }: { product: Product }) {
     return true;
   };
 
-  const purchaseBoutique = async (buyNow: boolean) => {
-    if (saving || !requireOptions()) return;
+  const purchaseBoutique = async ({ buyNow, qty, color, size }: BoutiqueChoice) => {
+    if (saving) return;
     setSaving(true);
     try {
+      const member = await getCurrentUser();
+      if (!member || member.is_anonymous) {
+        let login;
+        try {
+          login = boutiqueLoginPath(product, { buyNow, qty, color, size });
+        } catch {
+          toast("Enable browser storage to keep your selection during login.", "error");
+          return;
+        }
+        toast(buyNow ? "Please log in to continue your purchase." : "Please log in to add this product to your cart.", "info");
+        router.push(login);
+        return;
+      }
       await addToCart(product.id, qty, color, size, product);
       toast(buyNow ? "Proceeding to checkout" : "Added to cart");
       if (buyNow) router.push("/checkout");
     } catch (error) {
-      if (!await getCurrentUser()) {
-        router.replace(`/login?next=${encodeURIComponent(boutiquePath(product.slug))}`);
-      } else {
-        toast(error instanceof Error ? error.message : "Couldn't add this item.", "error");
-        router.refresh();
-      }
+      toast(error instanceof Error ? error.message : "Couldn't add this item.", "error");
+      router.refresh();
     } finally {
       setSaving(false);
     }
   };
 
+  useEffect(() => {
+    if (!boutique || !user) return;
+    try {
+      const choice = takeBoutiqueChoice(product);
+      if (!choice) return;
+      setColor(choice.color);
+      setSize(choice.size);
+      setQty(choice.qty);
+      void purchaseBoutique(choice);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Please select the saree again.", "error");
+    }
+  }, [boutique, product, user]);
+
   const handleAddToCart = () => {
-    if (boutique) return purchaseBoutique(false);
     if (!requireOptions()) return;
+    if (boutique) return purchaseBoutique({ buyNow: false, qty, color, size });
     addToCart(product.id, qty, color, size);
     toast("Added to cart");
   };
 
   const handleBuyNow = () => {
-    if (boutique) return purchaseBoutique(true);
     if (!requireOptions()) return;
+    if (boutique) return purchaseBoutique({ buyNow: true, qty, color, size });
     addToCart(product.id, qty, color, size);
     toast("Proceeding to checkout");
     router.push("/checkout");
@@ -175,7 +202,9 @@ export function ProductDetailClient({ product }: { product: Product }) {
 
         {/* Info */}
         <div>
-          <p className="text-sm font-medium text-neutral-500">{product.brand}</p>
+          <p className="text-sm font-medium text-neutral-500">
+            {boutique ? boutiqueName || "Boutique unavailable" : product.brand}
+          </p>
           <h1 className="mt-1 text-2xl font-extrabold leading-tight text-black sm:text-3xl">
             {product.name}
           </h1>
@@ -190,9 +219,9 @@ export function ProductDetailClient({ product }: { product: Product }) {
             <span className="text-sm text-neutral-400">
               {formatCount(product.reviews)} ratings & reviews
             </span>
-            {displayedStock < 20 && (
+            {(displayedStock < 20 || boutique) && (
               <span className="rounded bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600">
-                Only {displayedStock} left
+                {boutique ? `${displayedStock} available` : `Only ${displayedStock} left`}
               </span>
             )}
           </div>
@@ -264,9 +293,11 @@ export function ProductDetailClient({ product }: { product: Product }) {
             <div>
               <p className="mb-1.5 text-sm font-bold text-black">Quantity</p>
               <QuantitySelector value={qty} onChange={setQty} max={maxQty} />
+              {boutique && complete && <p className="mt-2 text-sm font-semibold">Total {formatPrice(price * qty)}</p>}
             </div>
           </div>
 
+          {boutique && <BoutiqueShare slug={product.slug} />}
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Button size="lg" variant="outline" onClick={handleAddToCart} className="w-full" disabled={!inStock || saving}>
               <ShoppingCart size={18} /> {inStock ? "Add to Cart" : "Out of Stock"}

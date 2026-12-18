@@ -11,6 +11,8 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { adminBoutiqueOrders } from "@/app/actions/admin/boutiques";
+import type { BoutiqueOrder } from "@/lib/boutiqueOrders";
 import type {
   AdminBanner,
   AdminCategory,
@@ -110,6 +112,7 @@ import type { Product } from "@/lib/types";
 const ROUTE_DATASETS: Record<string, string[]> = {
   "/admin": ["orders", "payments", "paymentVerifications", "customers", "settings"],
   "/admin/audit": ["auditLogs"],
+  "/admin/boutiques": ["boutiqueOrders"],
   "/admin/categories": ["filters"],
   "/admin/content": ["banners", "announcements", "youtubeVideos"],
   "/admin/coupons": ["coupons"],
@@ -138,6 +141,7 @@ interface AdminContextValue {
   payments: AdminPayment[];
   /** Checkout UTR submissions awaiting an accept/reject decision (pre-order). */
   paymentVerifications: AdminPaymentVerification[];
+  boutiqueOrders: BoutiqueOrder[] | null | undefined;
   stockLedger: StockLedgerEntry[];
   customers: AdminCustomer[];
   coupons: AdminCoupon[];
@@ -296,6 +300,15 @@ export function AdminProvider({ children, initialBoutique }: { children: ReactNo
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [payments, setPayments] = useState<AdminPayment[]>([]);
   const [paymentVerifications, setPaymentVerifications] = useState<AdminPaymentVerification[]>([]);
+  const [boutiqueOrders, setBoutiqueOrders] = useState<BoutiqueOrder[] | null>();
+  const refreshBoutiqueOrders = useCallback(async () => {
+    try {
+      const result = await adminBoutiqueOrders();
+      setBoutiqueOrders(result.success ? result.data : null);
+    } catch {
+      setBoutiqueOrders(null);
+    }
+  }, []);
   const [stockLedger, setStockLedger] = useState<StockLedgerEntry[]>([]);
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
@@ -339,6 +352,7 @@ export function AdminProvider({ children, initialBoutique }: { children: ReactNo
     toLoad.forEach((k) => loadedRef.current.add(k));
 
     const loaders: Record<string, () => Promise<void>> = {
+      boutiqueOrders: refreshBoutiqueOrders,
       orders: async () => {
         const res = await adminGetOrders();
         setOrders(res.success ? res.data : []);
@@ -479,7 +493,7 @@ export function AdminProvider({ children, initialBoutique }: { children: ReactNo
         setLoading(false);
       }
     })();
-  }, [pathname]);
+  }, [pathname, refreshBoutiqueOrders]);
 
   /**
    * Show ONE temporary admin notification. A new toast REPLACES the current
@@ -587,6 +601,7 @@ export function AdminProvider({ children, initialBoutique }: { children: ReactNo
       const needed = new Set(ROUTE_DATASETS[route] ?? []);
       const jobs: Promise<void>[] = [];
 
+      if (needed.has("boutiqueOrders")) jobs.push(refreshBoutiqueOrders());
       if (needed.has("paymentVerifications")) {
         jobs.push(
           adminGetPaymentVerifications().then((res) => {
@@ -615,7 +630,7 @@ export function AdminProvider({ children, initialBoutique }: { children: ReactNo
     } finally {
       syncInFlightRef.current = false;
     }
-  }, [pathname]);
+  }, [pathname, refreshBoutiqueOrders]);
 
   const notifyAdminTabs = useCallback(() => {
     try {
@@ -1617,6 +1632,7 @@ export function AdminProvider({ children, initialBoutique }: { children: ReactNo
       orders,
       payments,
       paymentVerifications,
+      boutiqueOrders,
       stockLedger,
       customers,
       coupons,
@@ -1685,6 +1701,7 @@ export function AdminProvider({ children, initialBoutique }: { children: ReactNo
       orders,
       payments,
       paymentVerifications,
+      boutiqueOrders,
       stockLedger,
       customers,
       coupons,

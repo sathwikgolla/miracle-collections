@@ -117,10 +117,7 @@ export function GuestHome() {
     return () => window.removeEventListener("miracle_homepage_updated", handleUpdate);
   }, []);
 
-  // Real product collections from existing catalog
-  const trendingProducts = products
-    .filter((p) => p.badges?.includes("Trending"))
-    .slice(0, 8);
+  const trendingProducts = products.slice(0, 8);
 
   const activeSections = [...(config?.sections || DEFAULT_HOMEPAGE_CONFIG.sections)]
     .filter((s) => s.enabled)

@@ -1,5 +1,6 @@
 "use client";
 
+import { orderAddressLines } from "@/lib/orderAddress";
 import { cartProduct } from "@/lib/boutique";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -71,6 +72,7 @@ function CheckoutInner() {
   const [utr, setUtr] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
   const [submitted, setSubmitted] = useState<{
+    shipping?: Address;
     verificationId: string;
     utr: string;
     total: number;
@@ -118,6 +120,11 @@ function CheckoutInner() {
             Complete your payment first, then enter your UTR/transaction reference number. Your
             order will be confirmed only after admin verification.
           </p>
+          {submitted.shipping && <section className="mt-4 rounded-md border p-4 text-left text-sm">
+            <h2 className="font-bold">Delivery address</h2>
+            <p>{submitted.shipping.name} · {submitted.shipping.phone}</p>
+            {orderAddressLines(submitted.shipping).map((line, index) => <p key={index}>{line}</p>)}
+          </section>}
           <p className="mt-4 text-xs text-neutral-500">
             Submission reference: <span className="font-mono font-semibold text-black">{submitted.verificationId}</span>
           </p>
@@ -263,6 +270,7 @@ function CheckoutInner() {
         setSubmitted({
           verificationId: result.verificationId,
           utr: utr.trim(),
+          shipping: cart.some((item) => item.boutique) ? { ...selectedAddress } : undefined,
           total: result.total,
         });
         // The server already cleared the cart as part of the submission.

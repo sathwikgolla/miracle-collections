@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useAdmin } from "@/context/AdminContext";
+import { groupBoutiqueOrders } from "@/lib/boutiqueOrders";
+import { BoutiqueOrderHistory } from "./BoutiqueOrderHistory";
 import {
   Check,
   Copy,
@@ -9,6 +12,7 @@ import {
   Store,
   X,
 } from "lucide-react";
+import { productionBoutiqueUrl } from "@/lib/passwordRecovery";
 import type { AdminBoutique } from "@/lib/adminTypes";
 import {
   adminCreateBoutique,
@@ -19,7 +23,6 @@ const EMPTY_FORM: CreateBoutiqueInput = {
   name: "",
   ownerName: "",
   email: "",
-  password: "",
   address: "",
   phone: "",
   pincode: "",
@@ -37,6 +40,9 @@ function formatDate(value: string) {
 }
 
 export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminBoutique[] }) {
+  const { boutiqueOrders } = useAdmin();
+  const groups = useMemo(() => groupBoutiqueOrders(boutiqueOrders ?? []), [boutiqueOrders]);
+  const [selected, setSelected] = useState<AdminBoutique | null>(null);
   const [boutiques, setBoutiques] = useState<AdminBoutique[]>(initialBoutiques);
   const [isCreating, setIsCreating] = useState(false);
   const [form, setForm] = useState<CreateBoutiqueInput>(EMPTY_FORM);
@@ -47,6 +53,8 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
     email: string;
     password: string;
   } | null>(null);
+  const [linkMessage, setLinkMessage] = useState("");
+  const url = productionBoutiqueUrl();
   const [copied, setCopied] = useState(false);
 
   const setField = (field: keyof CreateBoutiqueInput, value: string) => {
@@ -74,11 +82,6 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
     setError("");
     setSaving(true);
 
-    // Capture the credentials the admin entered so the one-time confirmation
-    // can show them. They are never returned by the server response.
-    const submittedEmail = form.email.trim();
-    const submittedPassword = form.password;
-
     try {
       const result = await adminCreateBoutique(form);
       if (!result.success) {
@@ -88,8 +91,8 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
       setBoutiques((prev) => [result.data.boutique, ...prev]);
       setCreated({
         boutique: result.data.boutique,
-        email: submittedEmail,
-        password: submittedPassword,
+        email: result.data.boutique.email,
+        password: result.data.password,
       });
       setForm(EMPTY_FORM);
     } catch {
@@ -103,6 +106,7 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
     if (!created) return;
     const text = [
       `Boutique: ${created.boutique.name}`,
+      `Boutique ID: ${created.boutique.code}`,
       `Owner: ${created.boutique.ownerName}`,
       `Login email: ${created.email}`,
       `Password: ${created.password}`,
@@ -119,6 +123,14 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-3 rounded-md border border-neutral-200 p-3 text-sm">
+        <a href={url} className="break-all underline">{url}</a>
+        <button className="rounded-md border px-3 py-2 font-semibold" onClick={async () => {
+          try { await navigator.clipboard.writeText(url); setLinkMessage("Link copied successfully."); }
+          catch { setLinkMessage("Select the link and copy it manually."); }
+        }}>Copy Link</button>
+        <span role="status">{linkMessage}</span>
+      </div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -147,6 +159,7 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
             <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-600 uppercase tracking-wider text-[11px] font-semibold">
               <tr>
                 <th className="p-4">Boutique</th>
+                <th className="p-4">Orders &amp; sarees</th>
                 <th className="p-4">Owner</th>
                 <th className="p-4">Login Email</th>
                 <th className="p-4">Phone</th>
@@ -156,24 +169,42 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
             </thead>
             <tbody className="divide-y divide-neutral-100">
               {boutiques.length > 0 ? (
-                boutiques.map((b) => (
-                  <tr key={b.id} className="hover:bg-neutral-50/80 transition-colors align-top">
-                    <td className="p-4">
-                      <p className="font-bold text-black text-sm">{b.name}</p>
-                      <p className="text-neutral-500 text-[11px] mt-0.5 max-w-[220px]">
-                        {b.address}
-                      </p>
-                    </td>
-                    <td className="p-4 font-semibold text-black">{b.ownerName}</td>
-                    <td className="p-4 font-mono text-neutral-700">{b.email}</td>
-                    <td className="p-4 font-mono text-neutral-700">{b.phone}</td>
-                    <td className="p-4 font-mono text-neutral-700">{b.pincode}</td>
-                    <td className="p-4 text-neutral-600">{formatDate(b.createdAt)}</td>
-                  </tr>
-                ))
+                boutiques.map((b) => {
+                  const group = groups.get(b.code);
+                  const confirmed = group?.confirmed ?? 0;
+                  const pending = group?.pending ?? 0;
+                  return (
+                    <tr key={b.id} className="hover:bg-neutral-50/80 transition-colors align-top">
+                      <td className="p-4">
+                        <p className="font-bold text-black text-sm">{b.name}</p>
+                        <p className="font-mono text-xs break-all">{b.code}</p>
+                        <p className="text-neutral-500 text-[11px] mt-0.5 max-w-[220px]">
+                          {b.address}
+                        </p>
+                      </td>
+                      <td className="p-4 whitespace-nowrap">
+                        {boutiqueOrders === undefined ? "Loading orders…" : boutiqueOrders === null ? "Orders unavailable" : (
+                          <>
+                            <p className="font-semibold">{group?.placed ?? 0} orders · {confirmed + pending} sarees booked</p>
+                            <p className="mt-1 text-neutral-600">{confirmed} confirmed · {pending} pending</p>
+                            <button type="button" onClick={() => setSelected(b)}
+                              className="mt-2 rounded-md border border-neutral-300 px-3 py-1.5 font-semibold hover:bg-neutral-50">
+                              View Orders
+                            </button>
+                          </>
+                        )}
+                      </td>
+                      <td className="p-4 font-semibold text-black">{b.ownerName}</td>
+                      <td className="p-4 font-mono text-neutral-700">{b.email}</td>
+                      <td className="p-4 font-mono text-neutral-700">{b.phone}</td>
+                      <td className="p-4 font-mono text-neutral-700">{b.pincode}</td>
+                      <td className="p-4 text-neutral-600">{formatDate(b.createdAt)}</td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-neutral-500">
+                  <td colSpan={7} className="p-8 text-center text-neutral-500">
                     No Boutiques created yet. Use <strong>Create New Boutique</strong> to add the first one.
                   </td>
                 </tr>
@@ -182,6 +213,11 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
           </table>
         </div>
       </div>
+
+      {selected && boutiqueOrders && (
+        <BoutiqueOrderHistory boutique={selected} orders={groups.get(selected.code)?.orders ?? []}
+          onClose={() => setSelected(null)} />
+      )}
 
       {isCreating && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 sm:p-4 backdrop-blur-xs">
@@ -202,6 +238,7 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
               </div>
               <button
                 onClick={closeModal}
+                disabled={saving}
                 className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-black transition-colors"
                 aria-label="Close"
               >
@@ -222,6 +259,8 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
                   <p className="font-bold uppercase tracking-wider text-neutral-600">
                     Login Credentials (shown once)
                   </p>
+                  <p>Owner: {created.boutique.ownerName}</p>
+                  <p>Boutique ID: {created.boutique.code}</p>
                   <div className="space-y-2 font-mono text-sm">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 rounded-md bg-white border border-neutral-200 px-3 py-2">
                       <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-neutral-500">Email</span>
@@ -303,20 +342,6 @@ export function BoutiqueManager({ initialBoutiques }: { initialBoutiques: AdminB
                       value={form.email}
                       onChange={(e) => setField("email", e.target.value)}
                       placeholder="owner@example.com"
-                      className={FIELD_CLASS}
-                    />
-                  </label>
-
-                  <label className="space-y-1 font-semibold text-neutral-700">
-                    <span>Password *</span>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      autoComplete="new-password"
-                      value={form.password}
-                      onChange={(e) => setField("password", e.target.value)}
-                      placeholder="Minimum 8 characters"
                       className={FIELD_CLASS}
                     />
                   </label>

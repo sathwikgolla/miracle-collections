@@ -18,6 +18,7 @@ import type { AdminBoutique } from "@/lib/adminTypes";
 interface BoutiqueRow {
   id: string;
   name: string;
+  boutique_code: string | null;
   owner_name: string;
   email: string;
   phone: string;
@@ -30,6 +31,7 @@ interface BoutiqueRow {
 function mapBoutique(row: BoutiqueRow): AdminBoutique {
   return {
     id: row.id,
+    code: row.boutique_code ?? row.id,
     name: row.name,
     ownerName: row.owner_name,
     email: row.email,
@@ -45,7 +47,7 @@ export async function listBoutiques(): Promise<AdminBoutique[]> {
   const { data, error } = await adminSupabase
     .from("boutiques")
     .select(
-      "id, name, owner_name, email, phone, address, pincode, delivery_address, created_at"
+      "id, boutique_code, name, owner_name, email, phone, address, pincode, delivery_address, created_at"
     )
     .order("created_at", { ascending: false });
 
@@ -137,7 +139,7 @@ export async function createBoutiqueAccount(input: {
       owner_id: ownerId,
     })
     .select(
-      "id, name, owner_name, email, phone, address, pincode, delivery_address, created_at"
+      "id, boutique_code, name, owner_name, email, phone, address, pincode, delivery_address, created_at"
     )
     .single();
 

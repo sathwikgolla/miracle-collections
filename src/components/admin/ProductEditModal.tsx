@@ -33,6 +33,8 @@ export function ProductEditModal({ product, onClose }: ProductEditModalProps) {
   const [gender, setGender] = useState<"men" | "women" | "kids" | "unisex" | "">(
     product?.gender || "men"
   );
+  const legacyCategory = product?.storefront === "boutique" && (product.categoryId !== "clothing" || product.subCategory !== "Sarees");
+  const [sareeConfirmed, setSareeConfirmed] = useState(!legacyCategory);
   const [subCategory, setSubCategory] = useState(product?.subCategory || "");
   const [price, setPrice] = useState(product?.price || 1299);
   const [mrp, setMrp] = useState(product?.mrp || 2499);
@@ -233,6 +235,10 @@ export function ProductEditModal({ product, onClose }: ProductEditModalProps) {
       setSubmitError("Product name is required");
       return;
     }
+    if (storefront === "boutique" && !sareeConfirmed) {
+      setSubmitError("Select Sarees only if this existing product is a saree.");
+      return;
+    }
     if (storefront === "boutique" && !boutiqueId) {
       setSubmitError("Select the Boutique this product belongs to.");
       return;
@@ -247,8 +253,8 @@ export function ProductEditModal({ product, onClose }: ProductEditModalProps) {
         name: name.trim(),
         slug: slug.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         brand: brand.trim(),
-        categoryId,
-        subCategory,
+        categoryId: storefront === "boutique" ? "clothing" : categoryId,
+        subCategory: storefront === "boutique" ? "Sarees" : subCategory,
         gender,
         price: Number(price),
         mrp: Number(mrp),
@@ -383,7 +389,8 @@ export function ProductEditModal({ product, onClose }: ProductEditModalProps) {
             <div className="space-y-1">
               <label className="font-semibold text-neutral-700">Category</label>
               <select
-                value={categoryId}
+                disabled={storefront === "boutique"}
+                value={storefront === "boutique" ? "clothing" : categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-black text-xs focus:border-black focus:outline-none focus:ring-1 focus:ring-black"
               >
@@ -415,11 +422,13 @@ export function ProductEditModal({ product, onClose }: ProductEditModalProps) {
             <div className="space-y-1">
               <label className="font-semibold text-neutral-700">Sub-category</label>
               <select
-                value={subCategory}
-                onChange={(e) => setSubCategory(e.target.value)}
+                disabled={storefront === "boutique" && !legacyCategory}
+                value={storefront === "boutique" ? (sareeConfirmed ? "Sarees" : "") : subCategory}
+                onChange={(e) => storefront === "boutique" ? setSareeConfirmed(e.target.value === "Sarees") : setSubCategory(e.target.value)}
                 className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-black text-xs focus:border-black focus:outline-none focus:ring-1 focus:ring-black"
               >
-                {subcategoryOptions.length === 0 ? (
+                {storefront === "boutique" && !sareeConfirmed && <option value="">Current: {product?.subCategory}</option>}
+                {storefront === "boutique" ? <option>Sarees</option> : subcategoryOptions.length === 0 ? (
                   <option value="">No subcategories for this selection</option>
                 ) : (
                   subcategoryOptions.map((s) => (

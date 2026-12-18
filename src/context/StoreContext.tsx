@@ -548,7 +548,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const product = cartProduct(item, products);
         const available = item.boutique ? product?.stock ?? 0 :
           product ? getAvailableStock(product, item.color, item.size) : undefined;
-        const upper = Math.min(10, available ?? 10);
+        const upper = item.boutique ? available ?? 0 : Math.min(10, available ?? 10);
         const nextQty = Math.max(1, Math.min(upper, qty));
         if (qty > upper) toast(`Only ${upper} available`, "error");
         const updated = await updateCartItemSupabase(

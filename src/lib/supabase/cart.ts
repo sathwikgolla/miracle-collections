@@ -60,7 +60,6 @@ export async function addBoutiqueCartItem(product: Product, qty: number, color?:
   });
   if (error) {
     if (error.message.includes('unauthenticated')) throw new Error("Please sign in again to add Boutique pieces.");
-    if (error.message.includes('cart_quantity_limit')) throw new Error("A cart selection can contain up to 10 pieces.");
     if (error.message.includes('insufficient_stock')) throw new Error("There isn't enough stock for this quantity.");
     if (error.message.includes('boutique_price_changed')) throw new Error("The price changed. Please review the updated selection.");
     if (/invalid_variant|product_unavailable/.test(error.message)) throw new Error("This selection is no longer available.");

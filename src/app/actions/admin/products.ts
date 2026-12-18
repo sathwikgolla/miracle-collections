@@ -55,6 +55,7 @@ async function validateCatalogRef(product: Partial<Product>): Promise<string | n
   // Admin → Boutique. The id comes from the form; it is re-checked against the
   // database so a stale or forged id can never be stored.
   if (product.storefront === "boutique") {
+    if (product.categoryId !== "clothing" || product.subCategory !== "Sarees") return "Boutique products must be sarees.";
     const boutiqueId = (product.boutiqueId ?? "").trim();
     if (!boutiqueId) return "Select a Boutique for this product.";
     const { data: boutique, error: boutiqueError } = await adminSupabase
@@ -89,7 +90,7 @@ async function validateCatalogRef(product: Partial<Product>): Promise<string | n
   }
 
   const subCategory = (product.subCategory ?? "").trim();
-  if (!subCategory) return null;
+  if (!subCategory || product.storefront === "boutique") return null;
 
   const extras: string[] = Array.isArray(category.subcategories) ? category.subcategories : [];
   const allowed =
