@@ -53,7 +53,7 @@ function toParams(filters: Filters, sort: SortOption, query: string): Record<str
     size: filters.sizes,
     color: filters.colors,
     brand: filters.brands,
-    sort: sort === "popular" ? undefined : sort,
+    sort: sort === "newest" ? undefined : sort,
   };
 }
 
@@ -100,7 +100,7 @@ export function ShopClient() {
 
   const sort: SortOption = VALID_SORTS.includes(sp.get("sort") as SortOption)
     ? (sp.get("sort") as SortOption)
-    : "popular";
+    : "newest";
 
   // Reset pagination whenever the effective query changes. Depending on the raw
   // `filters` object (rebuilt every render) would reset "Load More" on every render.
@@ -196,6 +196,8 @@ export function ShopClient() {
       return true;
     });
 
+    // Filtering preserves the catalog query's created_at DESC order before pagination.
+    if (sort === "newest") return list;
     const sorted = [...list];
     switch (sort) {
       case "price-low":
@@ -217,13 +219,7 @@ export function ShopClient() {
             b.reviews - a.reviews
         );
         break;
-      case "newest":
-        sorted.sort(
-          (a, b) =>
-            Number(b.badges.includes("New")) - Number(a.badges.includes("New"))
-        );
-        break;
-      default:
+      case "popular":
         sorted.sort((a, b) => b.reviews - a.reviews);
     }
     return sorted;

@@ -841,6 +841,8 @@ function transformAdminOrder(data: any): AdminOrder {
       name: item.name,
       sku: item.sku,
       variant: item.variant,
+      boutiqueName: item.boutique_name,
+      boutiqueCode: item.boutique_code,
       price: Number(item.price),
       qty: item.quantity,
       image: item.image,

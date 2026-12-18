@@ -49,8 +49,10 @@ export async function getProductsForCards(): Promise<Product[] | null> {
         created_at,
         updated_at
       `)
+      .eq('storefront', 'regular')
       .eq('status', 'live')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
 
     if (error) throw error;
 
@@ -96,6 +98,7 @@ export async function getProductsByCategoryForCards(categoryId: string): Promise
         updated_at
       `)
       .eq('category_id', categoryId)
+      .eq('storefront', 'regular')
       .eq('status', 'live')
       .order('created_at', { ascending: false });
 
@@ -134,6 +137,7 @@ export async function searchProductsForCards(query: string): Promise<Product[]> 
         created_at,
         updated_at
       `)
+      .eq('storefront', 'regular')
       .eq('status', 'live')
       .or(`name.ilike.%${query}%,description.ilike.%${query}%`)
       .order('created_at', { ascending: false });
@@ -174,6 +178,7 @@ export async function getProductsByGenderForCards(gender: string): Promise<Produ
         updated_at
       `)
       .eq('gender', gender)
+      .eq('storefront', 'regular')
       .eq('status', 'live')
       .order('created_at', { ascending: false });
 
@@ -214,6 +219,7 @@ export async function getRelatedProductsForCards(categoryId: string, excludeId: 
         updated_at
       `)
       .eq('category_id', categoryId)
+      .eq('storefront', 'regular')
       .eq('status', 'live')
       .neq('id', excludeId)
       .order('reviews', { ascending: false })

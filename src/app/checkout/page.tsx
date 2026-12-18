@@ -1,7 +1,10 @@
 "use client";
 
+import { orderAddressLines } from "@/lib/orderAddress";
+import { cartProduct } from "@/lib/boutique";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   Check,
   Clock,
@@ -51,7 +54,8 @@ const EMPTY_ADDRESS: Omit<Address, "id"> = {
 };
 
 function CheckoutInner() {
-  const { cart, hydrated, addresses, addAddress, toast, products, clearCart } = useStore();
+  const { cart, hydrated, addresses, addAddress, toast, products, clearCart, refreshAuth, loading, user } = useStore();
+  const router = useRouter();
   const [step, setStep] = useState<Step>(0);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
     addresses[0]?.id ?? null
@@ -68,14 +72,14 @@ function CheckoutInner() {
   const [utr, setUtr] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
   const [submitted, setSubmitted] = useState<{
+    shipping?: Address;
     verificationId: string;
     utr: string;
     total: number;
   } | null>(null);
 
-  const getProductById = (id: string) => products.find((p: any) => p.id === id);
   const items = cart
-    .map((item) => ({ item, product: getProductById(item.productId) }))
+    .map((item) => ({ item, product: cartProduct(item, products) }))
     .filter((x) => x.product);
 
   const mrpTotal = items.reduce((s, { item, product }) => s + product!.mrp * item.qty, 0);
@@ -116,6 +120,11 @@ function CheckoutInner() {
             Complete your payment first, then enter your UTR/transaction reference number. Your
             order will be confirmed only after admin verification.
           </p>
+          {submitted.shipping && <section className="mt-4 rounded-md border p-4 text-left text-sm">
+            <h2 className="font-bold">Delivery address</h2>
+            <p>{submitted.shipping.name} · {submitted.shipping.phone}</p>
+            {orderAddressLines(submitted.shipping).map((line, index) => <p key={index}>{line}</p>)}
+          </section>}
           <p className="mt-4 text-xs text-neutral-500">
             Submission reference: <span className="font-mono font-semibold text-black">{submitted.verificationId}</span>
           </p>
@@ -168,6 +177,39 @@ function CheckoutInner() {
     }
   };
 
+  // A signed-out customer may still hold a Boutique line in the client cart
+  // after their session expires. Send them through the existing login before
+  // they can pay; the server action enforces this too.
+  if (hydrated && !user && cart.some((item) => item.boutique)) return (
+    <main className="mx-auto max-w-lg px-4 py-10 text-center">
+      <p>Sign in to purchase the Boutique pieces in your cart.</p>
+      <Link className="mt-3 inline-block font-semibold underline" href="/login?next=%2Fcheckout">
+        Sign in to continue
+      </Link>
+    </main>
+  );
+
+  // A Boutique line whose product is no longer visible to this session
+  // (deleted, unpublished, or signed out) and an unavailable Boutique quantity
+  // are blocked here; the server re-checks both again. Regular lines keep the
+  // checkout's existing behaviour untouched.
+  const missingBoutique = cart.some(
+    (item) => item.boutique && !cartProduct(item, products)
+  );
+  const unavailableBoutique = cart.some(
+    (item) => item.boutique && (cartProduct(item, products)?.stock ?? 0) < item.qty
+  );
+  if (!loading && (missingBoutique || unavailableBoutique)) return (
+    <main className="mx-auto max-w-lg px-4 py-10 text-center">
+      <p>
+        {missingBoutique
+          ? "A Boutique item in your cart is no longer available."
+          : "A Boutique selection is no longer available in the requested quantity."}
+      </p>
+      <Link className="mt-3 inline-block font-semibold underline" href="/cart">Review cart</Link>
+    </main>
+  );
+
   const canPlace =
     step === 2 &&
     Boolean(selectedAddress) &&
@@ -200,6 +242,7 @@ function CheckoutInner() {
       const result = await submitPaymentVerification({
         items: items.map(({ item, product }) => ({
           productId: product!.id,
+          expectedPrice: item.boutique ? product!.price : undefined,
           qty: item.qty,
           color: item.color,
           size: item.size,
@@ -227,6 +270,7 @@ function CheckoutInner() {
         setSubmitted({
           verificationId: result.verificationId,
           utr: utr.trim(),
+          shipping: cart.some((item) => item.boutique) ? { ...selectedAddress } : undefined,
           total: result.total,
         });
         // The server already cleared the cart as part of the submission.
@@ -234,6 +278,16 @@ function CheckoutInner() {
         toast("Payment reference submitted for verification");
       } else {
         toast(result.error, "error");
+        if (cart.some((item) => item.boutique)) {
+          if (result.error === "You must be logged in.") router.replace("/login?next=%2Fcheckout");
+          else {
+            await refreshAuth();
+            if (result.error.includes("price changed")) {
+              setAcknowledged(false);
+              setStep(1);
+            }
+          }
+        }
       }
       return;
     }

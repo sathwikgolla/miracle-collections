@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
+import { safeNextPath } from "@/lib/safeNextPath";
 
 /**
  * Customer / Super Admin sign-in, resolved entirely on the server.
@@ -28,12 +29,6 @@ export interface LoginActionResult {
   error?: string;
   /** Server-resolved landing route. Present only on success. */
   destination?: string;
-}
-
-/** Only allow same-origin, absolute-path redirects (no open redirect). */
-function safeNextPath(raw: string | undefined | null): string {
-  if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  return "";
 }
 
 export async function loginAction(
