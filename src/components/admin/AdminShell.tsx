@@ -57,9 +57,9 @@ function AdminLayoutShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function AdminShell({ children, boutiqueProducts }: { children: React.ReactNode; boutiqueProducts: Product[] }) {
+export function AdminShell({ children, regularCosts, boutiqueProducts }: { children: React.ReactNode; regularCosts: Record<string, number>; boutiqueProducts: Product[] }) {
   return (
-    <AdminProvider initialBoutique={boutiqueProducts}>
+    <AdminProvider initialCosts={regularCosts} initialBoutique={boutiqueProducts}>
       <AdminLayoutShell>{children}</AdminLayoutShell>
     </AdminProvider>
   );

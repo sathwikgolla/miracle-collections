@@ -1,5 +1,5 @@
 import { supabase } from './client';
-import { transformProduct } from './productMapper';
+import { CUSTOMER_PRODUCT_FIELDS, transformProduct } from './productMapper';
 import type { Product } from '@/lib/types';
 
 /**
@@ -27,10 +27,7 @@ export async function getProducts(): Promise<Product[] | null> {
   try {
     const { data, error } = await supabase
       .from('products')
-      .select(`
-        *,
-        product_variants (*)
-      `)
+      .select(CUSTOMER_PRODUCT_FIELDS)
       .eq('storefront', 'regular')
       .eq('status', 'live')
       .order('created_at', { ascending: false });
@@ -51,10 +48,7 @@ export async function getProductById(id: string): Promise<Product | null> {
   try {
     const { data, error } = await supabase
       .from('products')
-      .select(`
-        *,
-        product_variants (*)
-      `)
+      .select(CUSTOMER_PRODUCT_FIELDS)
       .eq('storefront', 'regular')
       .eq('id', id)
       .single();
@@ -75,10 +69,7 @@ export async function getProductsByCategory(categoryId: string): Promise<Product
   try {
     const { data, error } = await supabase
       .from('products')
-      .select(`
-        *,
-        product_variants (*)
-      `)
+      .select(CUSTOMER_PRODUCT_FIELDS)
       .eq('category_id', categoryId)
       .eq('storefront', 'regular')
       .eq('status', 'live')
@@ -100,10 +91,7 @@ export async function getProductsByGender(gender: string): Promise<Product[]> {
   try {
     const { data, error } = await supabase
       .from('products')
-      .select(`
-        *,
-        product_variants (*)
-      `)
+      .select(CUSTOMER_PRODUCT_FIELDS)
       .eq('gender', gender)
       .eq('storefront', 'regular')
       .eq('status', 'live')
@@ -125,10 +113,7 @@ export async function searchProducts(query: string): Promise<Product[]> {
   try {
     const { data, error } = await supabase
       .from('products')
-      .select(`
-        *,
-        product_variants (*)
-      `)
+      .select(CUSTOMER_PRODUCT_FIELDS)
       .eq('storefront', 'regular')
       .eq('status', 'live')
       .or(`name.ilike.%${query}%,description.ilike.%${query}%`)

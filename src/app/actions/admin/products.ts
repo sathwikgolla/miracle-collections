@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/supabase/require-admin";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { isAllowedSubcategory, slugifySubcategory } from "@/lib/catalogTaxonomy";
 import { toStock } from "@/lib/utils";
-import { transformProduct } from "@/lib/supabase/productMapper";
+import { transformAdminProduct } from "@/lib/supabase/adminProductMapper";
 import type { Product } from "@/lib/types";
 
 /**
@@ -42,7 +42,7 @@ async function readProductWithVariants(id: string): Promise<Product | null> {
     .select("*, product_variants(*)")
     .eq("id", id)
     .single();
-  return data ? transformProduct(data) : null;
+  return data ? transformAdminProduct(data) : null;
 }
 
 /**

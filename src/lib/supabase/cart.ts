@@ -1,5 +1,5 @@
 import { supabase } from './client';
-import { transformProduct } from './productMapper';
+import { CUSTOMER_PRODUCT_FIELDS, transformProduct } from './productMapper';
 import { boutiqueSelection } from '@/lib/boutique';
 import type { Product, CartItem } from '@/lib/types';
 
@@ -13,7 +13,7 @@ export async function getCart(userId: string): Promise<CartItem[]> {
       // One shared cart for every storefront. The embedded product tells us
       // whether a line is a Boutique piece; the public product columns are
       // still protected by the products RLS policy.
-      .select('id, user_id, product_id, quantity, color, size, boutique_product:products(*, product_variants(*))')
+      .select(`id, user_id, product_id, quantity, color, size, boutique_product:products(${CUSTOMER_PRODUCT_FIELDS})`)
       .eq('user_id', userId);
 
     if (error) throw error;

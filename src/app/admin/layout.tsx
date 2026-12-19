@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { verifyAdminRole } from "@/lib/supabase/auth-server";
 import { adminSupabase } from "@/lib/supabase/admin";
-import { transformProduct } from "@/lib/supabase/productMapper";
+import { transformAdminProduct } from "@/lib/supabase/adminProductMapper";
 import { AdminShell } from "@/components/admin/AdminShell";
 
 /**
@@ -33,8 +33,12 @@ export default async function AdminRootLayout({ children }: { children: React.Re
   if (error) {
     console.error("Unable to load Boutique products for admin:", error.message);
   }
+  const { data: costs, error: costError } = await adminSupabase.from("products")
+    .select("id,cost_price").eq("storefront", "regular");
+  if (costError) throw new Error("Unable to load administrator costs");
+  const regularCosts = Object.fromEntries((costs ?? []).map(row => [row.id, row.cost_price]));
   return (
-    <AdminShell boutiqueProducts={(data ?? []).map(transformProduct)}>
+    <AdminShell regularCosts={regularCosts} boutiqueProducts={(data ?? []).map(transformAdminProduct)}>
       {children}
     </AdminShell>
   );

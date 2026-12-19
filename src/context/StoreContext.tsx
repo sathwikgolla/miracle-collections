@@ -461,12 +461,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async function loadData() {
       setLoading(true);
       try {
+        // The login page hands off only a one-time success message.
+        try {
+          if (sessionStorage.getItem("mc:login-toast") === "1") {
+            sessionStorage.removeItem("mc:login-toast");
+            toast("Logged in successfully");
+          }
+        } catch { /* Storage can be disabled. */ }
         // Load products + catalog categories. Subcategory options are derived
         // from the category rows + the shared taxonomy (there is no separate
         // subcategories table).
         const [productsData, categoriesData] = await Promise.all([
           getProductsForCards(),
           getCategories(),
+          refreshAuth(),
         ]);
         if (productsData && productsData.length > 0) {
           setProducts(productsData);
@@ -475,9 +483,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         setCategories(categoriesData);
         setSubcategories(buildSubcategoryOptions(categoriesData));
-
-        // Load the signed-in user's profile + user-scoped lists.
-        await refreshAuth();
       } catch (error) {
         console.error('Error loading data:', error);
       } finally {
@@ -486,7 +491,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
 
     loadData();
-  }, [refreshAuth]);
+  }, [refreshAuth, toast]);
 
   // NOTE: the storefront CATALOG is NOT refetched on tab focus. Admin writes go
   // through server actions that return the authoritative product, and the admin
@@ -511,7 +516,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // notify this tab immediately via BroadcastChannel
     let channel: BroadcastChannel | null = null;
     try {
-      channel = new BroadcastChannel("miracle_admin_sync");
+      channel = new BroadcastChannel("miracle-admin-sync");
       channel.onmessage = () => {
         void refreshOrders();
       };
@@ -542,22 +547,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   // Auth
-  // NOTE: customer sign-in is performed by the `loginAction` Server Action in
-  // `src/app/actions/auth.ts`. Doing the password check and the `profiles.role`
-  // lookup together on the server removes the race where the browser read the
-  // role before the session cookie had propagated. The client then calls
-  // `refreshAuth()` so the (persisted) root-layout provider reflects the new
-  // session immediately — no manual page reload. The server still re-verifies
-  // the role on every privileged action.
-
   const register = useCallback(
     async (data: { name: string; email: string; mobile: string; password: string }): Promise<AuthResult> => {
       const result = await signUp(data);
-      if (result.success && result.user) {
+      if (result.success && result.user && !result.needsEmailConfirmation) {
         await refreshAuth();
       }
       return {
         ok: result.success,
+        needsEmailConfirmation: result.needsEmailConfirmation,
         error: result.error,
       };
     },

@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { boutiquePath } from '@/lib/boutique';
 
 import { createClient } from './server';
-import { transformProduct } from './productMapper';
+import { CUSTOMER_PRODUCT_FIELDS, transformProduct } from './productMapper';
 import type { Product } from '@/lib/types';
 
 /**
@@ -18,10 +18,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
 
     const { data, error } = await supabase
       .from('products')
-      .select(`
-        *,
-        product_variants (*)
-      `)
+      .select(CUSTOMER_PRODUCT_FIELDS)
       .eq('storefront', 'regular')
       .eq('slug', slug)
       .single();
@@ -60,7 +57,7 @@ export async function getBoutiqueProducts(): Promise<Product[]> {
   const client = await createClient();
   const { data: { user } } = await client.auth.getUser();
   if (!user || user.is_anonymous) redirect(`/login?next=${encodeURIComponent(boutiquePath())}`);
-  const query = client.from('products').select('*, product_variants(*)')
+  const query = client.from('products').select(CUSTOMER_PRODUCT_FIELDS)
     .eq('storefront', 'boutique').eq('status', 'live').eq('category_id', 'clothing').eq('sub_category', 'Sarees');
   const { data, error } = await query.order('created_at', { ascending: false })
     .order('id', { ascending: false });

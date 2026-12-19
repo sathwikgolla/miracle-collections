@@ -250,7 +250,7 @@ interface AdminContextValue {
 
 const AdminContext = createContext<AdminContextValue | null>(null);
 
-export function AdminProvider({ children, initialBoutique }: { children: ReactNode; initialBoutique: Product[] }) {
+export function AdminProvider({ children, initialCosts, initialBoutique }: { children: ReactNode; initialCosts: Record<string, number>; initialBoutique: Product[] }) {
   const {
     products: storeProducts,
     refreshCategories,
@@ -265,13 +265,21 @@ export function AdminProvider({ children, initialBoutique }: { children: ReactNo
   const loadedRef = useRef<Set<string>>(new Set());
 
   const [boutique, setBoutique] = useState(initialBoutique);
-  const products = useMemo(() => [...storeProducts, ...boutique] as AdminProduct[], [storeProducts, boutique]);
+  const [costs, setCosts] = useState(initialCosts);
+  const products = useMemo(() => [
+    ...storeProducts.map(p => ({ ...p, costPrice: costs[p.id] ?? undefined })),
+    ...boutique,
+  ] as AdminProduct[], [storeProducts, boutique, costs]);
   const upsertProduct = useCallback((product: Product) => {
     setBoutique((rows) => product.storefront === "boutique"
       ? [product, ...rows.filter((p) => p.id !== product.id)]
       : rows.filter((p) => p.id !== product.id));
     if (product.storefront === "boutique") removeStoreProduct(product.id);
-    else updateStoreProduct(product);
+    else {
+      const { costPrice, ...publicProduct } = product;
+      if (costPrice != null) setCosts(previous => ({ ...previous, [product.id]: costPrice }));
+      updateStoreProduct(publicProduct);
+    }
   }, [removeStoreProduct, updateStoreProduct]);
   const removeProduct = useCallback((id: string) => {
     setBoutique((rows) => rows.filter((p) => p.id !== id));

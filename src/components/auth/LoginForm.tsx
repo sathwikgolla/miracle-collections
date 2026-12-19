@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
@@ -9,8 +8,7 @@ import { isValidIdentifier } from "@/lib/utils";
 import { loginAction } from "@/app/actions/auth";
 
 export function LoginForm({ next }: { next: string }) {
-  const router = useRouter();
-  const { toast, refreshAuth } = useStore();
+  const { toast } = useStore();
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -33,23 +31,20 @@ export function LoginForm({ next }: { next: string }) {
     if (!validate()) return;
     // Sign-in runs as a Server Action so the password check, the role lookup
     // and the redirect all use the real session cookie in one server request.
-    // On success the action redirects (admin → /admin, customer → `next`); we
-    // only fall through here on failure.
     startTransition(async () => {
       const result = await loginAction(identifier, password, next);
       if (result && !result.success) {
         setErrors({ form: result.error });
         return;
       }
-      // The session cookie is set. Reload the (persisted) provider's session
-      // state so the navbar/account UI updates immediately, then navigate to
-      // the server-resolved destination. `router.refresh()` drops the cached
-      // server components so server-rendered routes (e.g. product detail)
-      // re-render for the new session. No manual refresh required.
-      await refreshAuth();
-      toast("Logged in successfully");
-      router.replace(result.destination || "/");
-      router.refresh();
+      // Start the destination with the new cookies and fresh provider state.
+      // Waiting for guest-page list reads can stall navigation after login.
+      try {
+        sessionStorage.setItem("mc:login-toast", "1");
+      } catch {
+        toast("Logged in successfully");
+      }
+      window.location.replace(result.destination || "/");
     });
   };
 

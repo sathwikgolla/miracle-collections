@@ -1,5 +1,7 @@
 "use client";
 
+import { categories as fallbackCategories } from "@/data/categories";
+
 function YouTubeBadgeIcon({ className = "h-3.5 w-4 shrink-0" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 18" fill="none">
@@ -42,6 +44,12 @@ import type { Category, Gender } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function Navbar() {
+  const pathname = usePathname();
+  if (pathname?.startsWith("/admin")) return null;
+  return <StoreNavbar pathname={pathname} />;
+}
+
+function StoreNavbar({ pathname }: { pathname: string }) {
   const {
     cart,
     wishlist,
@@ -50,12 +58,9 @@ export function Navbar() {
     compare,
     theme,
     toggleTheme,
-    hydrated,
     products,
     categories: dbCategories,
   } = useStore();
-  const pathname = usePathname();
-  if (pathname?.startsWith("/admin")) return null;
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeCategory = pathname === "/products" ? searchParams.get("category") ?? "all" : "";
@@ -71,6 +76,7 @@ export function Navbar() {
   // Prefer the catalog categories from the database; fall back to whatever the
   // product set contains so the nav still works before the seed is applied.
   const categories = useMemo<Category[]>(() => {
+    if (!mounted) return fallbackCategories;
     if (dbCategories && dbCategories.length > 0) return dbCategories;
     return Array.from(new Set(products.map((p: any) => (p as any).categoryId))).map((id) => ({
       id,
@@ -79,7 +85,7 @@ export function Navbar() {
       image: "",
       description: "",
     }));
-  }, [dbCategories, products]);
+  }, [mounted, dbCategories, products]);
 
   useEffect(() => {
     setMounted(true);
@@ -336,7 +342,7 @@ export function Navbar() {
               canHover={canHover}
             />
           ))}
-          {pathname === "/" && !user && (
+          {pathname === "/" && !currentUser && (
             <Link
               href="/videos"
               className="relative flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium text-neutral-600 transition-colors hover:text-black"
@@ -436,7 +442,7 @@ export function Navbar() {
                 );
               })}
 
-              {pathname === "/" && !user && (
+              {pathname === "/" && !currentUser && (
                 <Link
                   href="/videos"
                   onClick={() => setMenuOpen(false)}

@@ -7,7 +7,8 @@ export interface AuthError {
 export interface SignUpResult {
   success: boolean;
   error?: string;
-  user?: any;
+  user?: import("@supabase/supabase-js").User | null;
+  needsEmailConfirmation?: boolean;
 }
 
 export interface SignInResult {
@@ -44,6 +45,7 @@ export async function signUp(data: {
     return {
       success: true,
       user: authData.user,
+      needsEmailConfirmation: !authData.session,
     };
   } catch (error) {
     return { success: false, error: 'An unexpected error occurred during sign up.' };

@@ -52,13 +52,13 @@ export async function verifyAdminRole(): Promise<AdminAuthResult> {
 
   const { data: profile, error } = await adminSupabase
     .from("profiles")
-    .select("role")
+    .select("role,status")
     .eq("id", user.id)
     .single();
 
   // A missing profile or a lookup error is treated as "not authorized" so we
   // never leak internal database state to the caller.
-  if (error || !profile || profile.role !== "admin") {
+  if (error || !profile || profile.role !== "admin" || profile.status !== "active") {
     return { success: false, status: 403, error: ADMIN_MESSAGES.forbidden };
   }
 
