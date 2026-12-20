@@ -29,6 +29,19 @@
  */
 
 const PRODUCTION_ORIGIN = "https://miraclecollection.co.in";
+export function productionBoutiqueUrl() {
+  const origin = new URL(PRODUCTION_ORIGIN);
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  if (configured) {
+    try {
+      const candidate = new URL(configured);
+      if (candidate.protocol === "https:" && candidate.hostname.replace(/^www\./, "") === origin.hostname)
+        return new URL("/boutique", candidate.origin).href;
+    } catch { /* Use the canonical production domain. */ }
+  }
+  return new URL("/boutique", origin).href;
+}
+
 const LOCAL_ORIGIN = "http://localhost:3000";
 
 function trimTrailingSlash(value: string): string {

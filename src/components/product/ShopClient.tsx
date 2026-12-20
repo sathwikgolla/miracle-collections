@@ -53,7 +53,7 @@ function toParams(filters: Filters, sort: SortOption, query: string): Record<str
     size: filters.sizes,
     color: filters.colors,
     brand: filters.brands,
-    sort: sort === "popular" ? undefined : sort,
+    sort: sort === "newest" ? undefined : sort,
   };
 }
 
@@ -71,7 +71,7 @@ export function ShopClient() {
   // category resolves and is labelled correctly even before it has products.
   const categories = useMemo(() => {
     if (storeCategories && storeCategories.length > 0) return storeCategories;
-    return Array.from(new Set(products.map((p: any) => (p as any).categoryId))).map((id) => ({
+    return Array.from(new Set(products.map((p) => p.categoryId))).map((id) => ({
       id,
       name: id.charAt(0).toUpperCase() + id.slice(1),
       slug: id.toLowerCase(),
@@ -84,7 +84,7 @@ export function ShopClient() {
   }, [products]);
 
   const genderParam = sp.get("gender");
-  const filters: Filters = {
+  const filters = useMemo<Filters>(() => ({
     category: sp.get("category") ?? "all",
     gender: isGender(genderParam) ? genderParam : "",
     subcategory: sp.get("subcategory") ?? "",
@@ -96,14 +96,13 @@ export function ShopClient() {
     sizes: sp.getAll("size"),
     colors: sp.getAll("color"),
     brands: sp.getAll("brand"),
-  };
+  }), [sp, genderParam]);
 
   const sort: SortOption = VALID_SORTS.includes(sp.get("sort") as SortOption)
     ? (sp.get("sort") as SortOption)
-    : "popular";
+    : "newest";
 
-  // Reset pagination whenever the effective query changes. Depending on the raw
-  // `filters` object (rebuilt every render) would reset "Load More" on every render.
+  // Reset pagination only when the URL query changes.
   useEffect(() => {
     setVisible(12);
   }, [searchKey]);
@@ -142,7 +141,7 @@ export function ShopClient() {
     return list
       .filter((s) => (seen.has(s.slug) ? false : (seen.add(s.slug), true)))
       .map((s) => ({ id: s.id, name: s.name, slug: s.slug }));
-  }, [subcategories, filters.category, filters.gender]);
+  }, [subcategories, filters]);
 
   // Products matching category + search only (pool for dynamic brand/size/color lists).
   const pool = useMemo(() => {
@@ -156,7 +155,7 @@ export function ShopClient() {
       const hay = `${p.name} ${p.brand} ${p.description} ${catName}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [liveProducts, filters.category, filters.gender, filters.subcategory, query]);
+  }, [liveProducts, filters, query]);
 
   const availableBrands = useMemo(
     () => [...new Set(pool.map((p) => p.brand))].sort((a, b) => a.localeCompare(b)),
@@ -173,7 +172,7 @@ export function ShopClient() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let list = liveProducts.filter((p) => {
+    const list = liveProducts.filter((p) => {
       if (filters.category !== "all" && p.categoryId !== filters.category) return false;
       if (!matchesGender(p, filters.gender)) return false;
       if (!matchesSubcategory(p, filters.subcategory)) return false;
@@ -189,13 +188,15 @@ export function ShopClient() {
         return false;
       if (filters.brands.length && !filters.brands.includes(p.brand)) return false;
       if (q) {
-        const catName = (p as any).categoryId?.toLowerCase() ?? "";
+        const catName = p.categoryId?.toLowerCase() ?? "";
         const hay = `${p.name} ${p.brand} ${p.description} ${catName}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
+    // Filtering preserves the catalog query's created_at DESC order before pagination.
+    if (sort === "newest") return list;
     const sorted = [...list];
     switch (sort) {
       case "price-low":
@@ -217,19 +218,13 @@ export function ShopClient() {
             b.reviews - a.reviews
         );
         break;
-      case "newest":
-        sorted.sort(
-          (a, b) =>
-            Number(b.badges.includes("New")) - Number(a.badges.includes("New"))
-        );
-        break;
-      default:
+      case "popular":
         sorted.sort((a, b) => b.reviews - a.reviews);
     }
     return sorted;
   }, [liveProducts, filters, sort, query]);
 
-  const activeCategory = filters.category === "all" ? undefined : categories.find((c: any) => c.id === filters.category);
+  const activeCategory = filters.category === "all" ? undefined : categories.find((c) => c.id === filters.category);
   const baseTitle = query
     ? `Results for "${query}"`
     : activeCategory

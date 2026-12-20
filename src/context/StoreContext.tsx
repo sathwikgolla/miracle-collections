@@ -30,7 +30,8 @@ import { getCurrentUser, signIn, signOut, signUp, getUserProfile } from "@/lib/s
 import { getProductsForCards, getProductById as fetchProductById } from "@/lib/supabase/products-light";
 import { getCategories, type SubcategoryOption } from "@/lib/supabase/categories";
 import { buildSubcategoryOptions } from "@/lib/catalogTaxonomy";
-import { getCart, addToCart as addToCartSupabase, updateCartItem as updateCartItemSupabase, removeFromCart as removeFromCartSupabase, clearCart as clearCartSupabase } from "@/lib/supabase/cart";
+import { cartProduct } from "@/lib/boutique";
+import { addBoutiqueCartItem, getCart, addToCart as addToCartSupabase, updateCartItem as updateCartItemSupabase, removeFromCart as removeFromCartSupabase, clearCart as clearCartSupabase } from "@/lib/supabase/cart";
 import { getWishlist, addToWishlist as addToWishlistSupabase, removeFromWishlist as removeFromWishlistSupabase, toggleWishlist as toggleWishlistSupabase } from "@/lib/supabase/wishlist";
 import { getOrders, getOrderById } from "@/lib/supabase/orders";
 import { placeOrderSecure, cancelOrderSecure, submitOrderPaymentUtr, getMyPaymentVerifications } from "@/app/actions/orders";
@@ -95,7 +96,7 @@ interface StoreValue {
   removeAddress: (id: string) => Promise<boolean>;
 
   // Cart
-  addToCart: (productId: string, qty?: number, color?: string, size?: string) => Promise<void>;
+  addToCart: (productId: string, qty?: number, color?: string, size?: string, boutique?: Product) => Promise<void>;
   removeFromCart: (key: string) => Promise<void>;
   updateQty: (key: string, qty: number) => Promise<void>;
   moveToWishlist: (key: string) => Promise<void>;
@@ -460,12 +461,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async function loadData() {
       setLoading(true);
       try {
+        // The login page hands off only a one-time success message.
+        try {
+          if (sessionStorage.getItem("mc:login-toast") === "1") {
+            sessionStorage.removeItem("mc:login-toast");
+            toast("Logged in successfully");
+          }
+        } catch { /* Storage can be disabled. */ }
         // Load products + catalog categories. Subcategory options are derived
         // from the category rows + the shared taxonomy (there is no separate
         // subcategories table).
         const [productsData, categoriesData] = await Promise.all([
           getProductsForCards(),
           getCategories(),
+          refreshAuth(),
         ]);
         if (productsData && productsData.length > 0) {
           setProducts(productsData);
@@ -474,9 +483,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         setCategories(categoriesData);
         setSubcategories(buildSubcategoryOptions(categoriesData));
-
-        // Load the signed-in user's profile + user-scoped lists.
-        await refreshAuth();
       } catch (error) {
         console.error('Error loading data:', error);
       } finally {
@@ -485,7 +491,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
 
     loadData();
-  }, [refreshAuth]);
+  }, [refreshAuth, toast]);
 
   // NOTE: the storefront CATALOG is NOT refetched on tab focus. Admin writes go
   // through server actions that return the authoritative product, and the admin
@@ -510,7 +516,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // notify this tab immediately via BroadcastChannel
     let channel: BroadcastChannel | null = null;
     try {
-      channel = new BroadcastChannel("miracle_admin_sync");
+      channel = new BroadcastChannel("miracle-admin-sync");
       channel.onmessage = () => {
         void refreshOrders();
       };
@@ -541,22 +547,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   // Auth
-  // NOTE: customer sign-in is performed by the `loginAction` Server Action in
-  // `src/app/actions/auth.ts`. Doing the password check and the `profiles.role`
-  // lookup together on the server removes the race where the browser read the
-  // role before the session cookie had propagated. The client then calls
-  // `refreshAuth()` so the (persisted) root-layout provider reflects the new
-  // session immediately — no manual page reload. The server still re-verifies
-  // the role on every privileged action.
-
   const register = useCallback(
     async (data: { name: string; email: string; mobile: string; password: string }): Promise<AuthResult> => {
       const result = await signUp(data);
-      if (result.success && result.user) {
+      if (result.success && result.user && !result.needsEmailConfirmation) {
         await refreshAuth();
       }
       return {
         ok: result.success,
+        needsEmailConfirmation: result.needsEmailConfirmation,
         error: result.error,
       };
     },
@@ -621,7 +620,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Cart
   const addToCart = useCallback(
-    async (productId: string, qty = 1, color?: string, size?: string) => {
+    async (productId: string, qty = 1, color?: string, size?: string, boutique?: Product) => {
+      if (boutique?.storefront === "boutique") {
+        const saved = await addBoutiqueCartItem(boutique, qty, color, size);
+        setCart((prev) => {
+          if (!prev.some((item) => item.key === saved.key)) return [...prev, saved];
+          return prev.map((item) => item.key === saved.key ? saved : item);
+        });
+        return;
+      }
       if (!user) return;
       // Respect real availability: don't add an item whose selected variant is
       // out of stock (the server re-validates stock at checkout).
@@ -704,9 +711,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (item) {
         // Clamp to the real purchasable stock for the selected variant as well
         // as the UI ceiling of 10.
-        const product = products.find((p) => p.id === item.productId);
-        const available = product ? getAvailableStock(product, item.color, item.size) : undefined;
-        const upper = Math.min(10, available ?? 10);
+        const product = cartProduct(item, products);
+        const available = item.boutique ? product?.stock ?? 0 :
+          product ? getAvailableStock(product, item.color, item.size) : undefined;
+        const upper = item.boutique ? available ?? 0 : Math.min(10, available ?? 10);
         const nextQty = Math.max(1, Math.min(upper, qty));
         if (qty > upper) toast(`Only ${upper} available`, "error");
         const updated = await updateCartItemSupabase(

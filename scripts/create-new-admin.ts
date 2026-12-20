@@ -2,12 +2,14 @@
  * Create New Admin User Script
  * 
  * This script creates a new admin user in Supabase Auth and the profiles table.
- * Run this with: npx ts-node scripts/create-new-admin.ts
+ * Set ADMIN_EMAIL to a verified, trusted administrator mailbox.
+ * Run with: node --env-file=.env.local scripts/create-new-admin.ts
  * 
  * Prerequisites:
  * - Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env
  */
 
+import { randomBytes } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -26,16 +28,16 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, {
 });
 
 async function createNewAdmin() {
-  const email = 'miraclecollections581@gmail.com';
-  const password = '23456789Pp';
+  const email = process.env.ADMIN_EMAIL?.trim();
+  if (!email) {
+    console.error('Set ADMIN_EMAIL to the verified administrator mailbox.');
+    process.exit(1);
+  }
+  // Bootstrap only. The owner sets their password via the existing recovery flow.
+  const password = randomBytes(32).toString('base64url') + 'aA1!';
   const name = 'Admin User';
 
   try {
-    console.log('Creating new admin user...');
-    console.log(`Email: ${email}`);
-    console.log(`Password: ${password}`);
-    console.log('');
-
     // Step 1: Create user in Supabase Auth
     console.log('Step 1: Creating user in Supabase Auth...');
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
@@ -49,7 +51,7 @@ async function createNewAdmin() {
     });
 
     if (authError) {
-      console.error('Error creating user in auth:', authError);
+      console.error('Error creating user in auth.');
       process.exit(1);
     }
 
@@ -59,8 +61,6 @@ async function createNewAdmin() {
     }
 
     console.log('✓ User created in Supabase Auth');
-    console.log(`  User ID: ${authData.user.id}`);
-    console.log('');
 
     // Step 2: Create profile entry
     console.log('Step 2: Creating profile entry...');
@@ -78,7 +78,7 @@ async function createNewAdmin() {
       });
 
     if (profileError) {
-      console.error('Error creating profile:', profileError);
+      console.error('Error creating profile.');
       console.log('Note: Profile might already exist. Attempting to update...');
       
       // Try updating instead
@@ -94,7 +94,7 @@ async function createNewAdmin() {
         .eq('id', authData.user.id);
 
       if (updateError) {
-        console.error('Error updating profile:', updateError);
+        console.error('Error updating profile.');
         process.exit(1);
       }
       
@@ -103,21 +103,9 @@ async function createNewAdmin() {
       console.log('✓ Profile created');
     }
 
-    console.log('');
-    console.log('========================================');
-    console.log('ADMIN USER CREATED SUCCESSFULLY');
-    console.log('========================================');
-    console.log(`Email: ${email}`);
-    console.log(`Password: ${password}`);
-    console.log(`User ID: ${authData.user.id}`);
-    console.log('');
-    console.log('You can now log in to the admin dashboard with these credentials.');
-    console.log('');
-    console.log('IMPORTANT: Change the password after first login for security.');
-    console.log('========================================');
-
-  } catch (error) {
-    console.error('Unexpected error:', error);
+    console.log('Administrator created. Use /forgot-password to set the login password.');
+  } catch {
+    console.error('Unexpected error.');
     process.exit(1);
   }
 }

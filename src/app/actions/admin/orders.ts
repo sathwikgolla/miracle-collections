@@ -12,7 +12,7 @@ import { normalizeOrderStatus } from "@/lib/orderStatus";
 import { createClient as createServerSupabase } from "@/lib/supabase/server";
 import type { AdminOrder, AdminPaymentVerification } from "@/lib/adminTypes";
 import type { Product } from "@/lib/types";
-import { transformProduct } from "@/lib/supabase/productMapper";
+import { transformAdminProduct } from "@/lib/supabase/adminProductMapper";
 
 /**
  * Server actions for order management (admin only).
@@ -126,7 +126,7 @@ export async function adminConfirmOrder(
         .select("*, product_variants(*)")
         .eq("id", productId)
         .single();
-      if (full) products.push(transformProduct(full));
+      if (full) products.push(transformAdminProduct(full));
     }
 
     // Audit trail (idempotent confirms are still logged, but note which).

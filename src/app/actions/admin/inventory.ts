@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ADMIN_MESSAGES, type AdminActionResult } from "@/lib/adminActionResult";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { adminSupabase } from "@/lib/supabase/admin";
-import { transformProduct } from "@/lib/supabase/productMapper";
+import { transformAdminProduct } from "@/lib/supabase/adminProductMapper";
 import type { Product } from "@/lib/types";
 import { createClient as createServerSupabase } from "@/lib/supabase/server";
 
@@ -54,7 +54,7 @@ export async function adminAdjustStock(
       .select('*, product_variants(*)')
       .eq('id', productId)
       .single();
-    return { success: true, data: full ? transformProduct(full) : null };
+    return { success: true, data: full ? transformAdminProduct(full) : null };
   } catch (error) {
     console.error('Error adjusting stock:', error);
     return { success: false, status: 500, error: ADMIN_MESSAGES.failed };
@@ -122,7 +122,7 @@ export async function adminBulkUpdateStock(
       .select('*, product_variants(*)')
       .eq('id', productId)
       .single();
-    if (full) updatedProducts.push(transformProduct(full));
+    if (full) updatedProducts.push(transformAdminProduct(full));
   }
 
   revalidateStockViews();

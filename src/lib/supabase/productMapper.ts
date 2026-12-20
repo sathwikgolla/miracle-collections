@@ -1,6 +1,14 @@
 import type { Product, ProductVariant } from '@/lib/types';
 import { getProductTotalStock, toStock } from '@/lib/utils';
 
+// Keep in sync with the customer column grants.
+export const CUSTOMER_PRODUCT_FIELDS = `
+  id, slug, storefront, boutique_id, name, brand, description, category_id,
+  sub_category, gender, price, mrp, rating, reviews, images, colors, sizes,
+  badges, specifications, stock, status, created_at, updated_at,
+  product_variants(id, sku, size, color, stock, reserved_stock, price_override)
+` as const;
+
 /**
  * Transform a `products` row (optionally with an embedded `product_variants`
  * array) into the app's `Product` shape.
@@ -20,6 +28,11 @@ export function transformProduct(data: any): Product {
       priceOverride: v.price_override,
     })) ?? [];
 
+  function boutiqueOptions(key: "color" | "size", fallback: string[] | null) {
+    const values = variants.length ? variants.map((v) => v[key]) : fallback ?? [];
+    return [...new Set(values.map((value) => value?.trim()).filter(Boolean))];
+  }
+
   // Availability uses the single shared rule (variant total when the product is
   // sold in variants, else the product-level stock) so the admin panel and the
   // storefront can never disagree. Without this, a product whose stock lives on
@@ -30,6 +43,8 @@ export function transformProduct(data: any): Product {
   return {
     id: data.id,
     slug: data.slug,
+    storefront: data.storefront ?? "regular",
+    boutiqueId: data.boutique_id ?? null,
     name: data.name,
     brand: data.brand,
     description: data.description,
@@ -38,12 +53,11 @@ export function transformProduct(data: any): Product {
     gender: data.gender,
     price: Number(data.price),
     mrp: Number(data.mrp),
-    costPrice: data.cost_price ? Number(data.cost_price) : undefined,
     rating: Number(data.rating),
     reviews: data.reviews,
     images: data.images,
-    colors: data.colors,
-    sizes: data.sizes,
+    colors: data.storefront === "boutique" ? boutiqueOptions("color", data.colors) : data.colors,
+    sizes: data.storefront === "boutique" ? boutiqueOptions("size", data.sizes) : data.sizes,
     badges: data.badges,
     specifications: data.specifications,
     variants,

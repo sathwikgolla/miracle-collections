@@ -10,7 +10,11 @@ import { cn } from "@/lib/utils";
 export function MobileNav() {
   const pathname = usePathname();
   if (pathname?.startsWith("/admin")) return null;
-  const { cart, wishlist, user } = useStore();
+  return <StoreMobileNav pathname={pathname} />;
+}
+
+function StoreMobileNav({ pathname }: { pathname: string }) {
+  const { cart, wishlist } = useStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {

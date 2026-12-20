@@ -100,9 +100,7 @@ export function AuthenticatedHome({ user }: { user: User }) {
       .slice(0, 4);
   }, [recentlyViewed, wishlist, cart, getProductById, products]);
 
-  // 3. New Arrivals (Filter products with "New" badge or latest)
-  const taggedArrivals = products.filter((p) => p.badges.includes("New"));
-  const newArrivals = taggedArrivals.length >= 4 ? taggedArrivals.slice(0, 4) : products.slice(0, 4);
+  const newArrivals = products.slice(0, 4);
 
   return (
     <main className="flex-1 pb-16">

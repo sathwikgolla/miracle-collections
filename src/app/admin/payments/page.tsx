@@ -312,17 +312,18 @@ export default function AdminPaymentsPage() {
 
                     <td className="p-4">
                       <ul className="space-y-0.5 text-[11px] text-neutral-700">
-                        {v.items.slice(0, 4).map((i, idx) => (
+                        {(v.items.some((line) => line.boutique_code) ? v.items : v.items.slice(0, 4)).map((i, idx) => (
                           <li key={`${v.id}-${i.product_id}-${idx}`}>
                             <span className="font-semibold text-black">
-                              {products.find((p) => p.id === i.product_id)?.name ?? i.product_id}
+                              {i.product_name ?? products.find((p) => p.id === i.product_id)?.name ?? i.product_id}
                             </span>{" "}
+                            {i.boutique_name && <span>{i.boutique_name} · {i.boutique_code} · {formatPrice(i.expected_price ?? 0)} </span>}
                             × {i.quantity}
                             {i.size ? ` · ${i.size}` : ""}
                             {i.color ? ` · ${i.color}` : ""}
                           </li>
                         ))}
-                        {v.items.length > 4 && (
+                        {!v.items.some((line) => line.boutique_code) && v.items.length > 4 && (
                           <li className="text-neutral-500">+{v.items.length - 4} more</li>
                         )}
                       </ul>

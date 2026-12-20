@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
+import { safeNextPath } from "@/lib/safeNextPath";
 
 /**
  * Customer / Super Admin sign-in, resolved entirely on the server.
@@ -12,11 +13,7 @@ import { adminSupabase } from "@/lib/supabase/admin";
  * asked a second server action for the role before the session cookie had
  * propagated; losing that race dropped a Super Admin on the storefront.
  *
- * The action does NOT redirect. It returns the resolved destination so the
- * client can (a) reload its session-backed context first (`refreshAuth()`) and
- * then (b) navigate — which makes the logged-in UI update immediately instead
- * of only after a manual refresh. The role still decides the destination, so a
- * Super Admin can never be routed to the storefront.
+ * Return the validated destination for navigation with the new cookies.
  *
  * The role read is a ROUTING hint only, not the security boundary: every
  * privileged operation is still independently gated by `requireAdmin()` and the
@@ -28,12 +25,6 @@ export interface LoginActionResult {
   error?: string;
   /** Server-resolved landing route. Present only on success. */
   destination?: string;
-}
-
-/** Only allow same-origin, absolute-path redirects (no open redirect). */
-function safeNextPath(raw: string | undefined | null): string {
-  if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  return "";
 }
 
 export async function loginAction(
@@ -59,10 +50,10 @@ export async function loginAction(
   let role = "customer";
   const { data: profile, error: profileError } = await adminSupabase
     .from("profiles")
-    .select("role")
+    .select("role,status")
     .eq("id", data.user.id)
     .single();
-  if (!profileError && profile?.role) role = profile.role;
+  if (!profileError && profile?.status === "active" && profile.role) role = profile.role;
 
   const safeNext = safeNextPath(next);
   const destination =

@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { verifyAdminRole } from "@/lib/supabase/auth-server";
+import { adminSupabase } from "@/lib/supabase/admin";
+import { transformAdminProduct } from "@/lib/supabase/adminProductMapper";
 import { AdminShell } from "@/components/admin/AdminShell";
 
 /**
@@ -22,5 +24,22 @@ export default async function AdminRootLayout({ children }: { children: React.Re
     redirect("/");
   }
 
-  return <AdminShell>{children}</AdminShell>;
+  // Boutique rows are not part of the public catalog queries the admin list
+  // already receives, so load them separately. This read must never take down
+  // the rest of the dashboard (for example while the Boutique migration is
+  // still pending), so a failure degrades to an empty Boutique list.
+  const { data, error } = await adminSupabase.from("products")
+    .select("*, product_variants(*)").eq("storefront", "boutique");
+  if (error) {
+    console.error("Unable to load Boutique products for admin:", error.message);
+  }
+  const { data: costs, error: costError } = await adminSupabase.from("products")
+    .select("id,cost_price").eq("storefront", "regular");
+  if (costError) throw new Error("Unable to load administrator costs");
+  const regularCosts = Object.fromEntries((costs ?? []).map(row => [row.id, row.cost_price]));
+  return (
+    <AdminShell regularCosts={regularCosts} boutiqueProducts={(data ?? []).map(transformAdminProduct)}>
+      {children}
+    </AdminShell>
+  );
 }

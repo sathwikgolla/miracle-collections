@@ -1,3 +1,4 @@
+import { verifyAdminRole } from "@/lib/supabase/auth-server";
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
@@ -39,6 +40,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await verifyAdminRole();
+  if (!auth.success) return NextResponse.json({ error: "Unauthorized" }, { status: auth.status ?? 403 });
   try {
     const body = await req.json();
     if (!Array.isArray(body)) {
